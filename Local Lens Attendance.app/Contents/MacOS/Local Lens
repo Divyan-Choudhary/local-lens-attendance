@@ -1,0 +1,20 @@
+#!/bin/zsh
+set -u
+
+APP_DIR="${0:A:h:h:h:h}"
+LOG_FILE="$APP_DIR/data/server.log"
+mkdir -p "$APP_DIR/data"
+
+# Start backend server if port 8010 is not already responding
+if ! curl -sf http://127.0.0.1:8010/api/health >/dev/null 2>&1; then
+  cd "$APP_DIR"
+  nohup "$APP_DIR/../LocalLens/backend/.venv/bin/python" "$APP_DIR/app.py" >>"$LOG_FILE" 2>&1 &
+  for _ in {1..30}; do
+    if curl -sf http://127.0.0.1:8010/api/health >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.3
+  done
+fi
+
+open "http://127.0.0.1:8010"

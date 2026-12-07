@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Lens — Attendance</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="icon" type="image/png" href="/static/icon.png" />
+  <link rel="apple-touch-icon" href="/static/icon.png" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181b;
+      --border: #27272a;
+      --border-hover: #3f3f46;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --subtle: #71717a;
+      --primary: #fafafa;
+      --primary-text: #09090b;
+      --ok: #10b981;
+      --ok-bg: rgba(16, 185, 129, 0.1);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.1);
+      --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.1);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hover);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-mark svg { width: 17px; height: 17px; color: var(--text); }
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 1px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+
+    .kpis {
+      display: flex;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .kpi {
+      background: var(--surface-2);
+      padding: 7px 14px;
+      min-width: 96px;
+    }
+    .kpi .label {
+      font-size: 11px;
+      color: var(--subtle);
+      font-weight: 500;
+    }
+    .kpi .val {
+      font-size: 16px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* Main Grid */
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 410px) 1fr;
+      gap: 16px;
+      padding: 16px 20px 28px;
+      max-width: 1400px;
+      margin: 0 auto;
+      align-items: stretch;
+    }
+    main > .card {
+      display: flex;
+      flex-direction: column;
+    }
+    #scanPane, #enrollPane {
+      margin-top: auto;
+    }
+    @media (max-width: 1024px) {
+      main { grid-template-columns: 1fr; padding: 14px; gap: 14px; align-items: start; }
+      #scanPane, #enrollPane { margin-top: 0; }
+    }
+    @media (max-width: 640px) {
+      header { padding: 12px 14px; gap: 10px; }
+      .kpis { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+      .kpi { min-width: 0; padding: 6px 10px; }
+      main { padding: 10px; gap: 12px; }
+      .card { padding: 12px; }
+      .toolbar { width: 100%; }
+      .toolbar input[type="search"] { flex: 1; min-width: 140px; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    /* Segmented Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      padding: 7px 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-hover);
+    }
+
+    /* Camera */
+    .camera-box {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .camera-box.scanning {
+      border-color: var(--ok);
+    }
+    .face-reticle {
+      position: absolute;
+      width: 48%;
+      height: 64%;
+      pointer-events: none;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .camera-box.scanning .face-reticle {
+      transform: scale(1.03);
+    }
+    .face-reticle span {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-color: rgba(250, 250, 250, 0.35);
+      border-style: solid;
+      transition: border-color 0.2s ease;
+    }
+    .camera-box.scanning .face-reticle span {
+      border-color: var(--ok);
+    }
+    .face-reticle .tl { top: 0; left: 0; border-width: 2px 0 0 2px; border-top-left-radius: 8px; }
+    .face-reticle .tr { top: 0; right: 0; border-width: 2px 2px 0 0; border-top-right-radius: 8px; }
+    .face-reticle .bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; }
+    .face-reticle .br { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-bottom-right-radius: 8px; }
+    video, .preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    video {
+      transform: scaleX(-1);
+    }
+    .cam-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(9, 9, 11, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+    }
+    .hud-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    .hud-pill.motion .dot {
+      background: var(--warn);
+    }
+    .camera-placeholder {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+      font-size: 13px;
+    }
+    .liveness-banner {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(9, 9, 11, 0.9);
+      border: 1px solid var(--border-hover);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .liveness-progress {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .liveness-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--ok);
+      transition: width 0.18s linear;
+    }
+
+    /* Controls */
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    button, .btn {
+      padding: 8px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    button:hover, .btn:hover {
+      background: #202024;
+      border-color: var(--border-hover);
+    }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-text);
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+    button.danger {
+      background: transparent;
+      border-color: var(--border);
+      color: #f87171;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    button.danger:hover {
+      background: var(--err-bg);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .note {
+      font-size: 12.5px;
+      color: #d4d4d8;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    label.field {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="date"], input[type="search"] {
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="date"]:focus, input[type="search"]:focus {
+      border-color: var(--border-hover);
+    }
+
+    .status {
+      position: absolute;
+      top: 42px;
+      right: 10px;
+      max-width: min(320px, calc(100% - 20px));
+      z-index: 10;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.4;
+      border: 1px solid var(--border-hover);
+      background: rgba(9, 9, 11, 0.92);
+      color: var(--text);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateX(18px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .status.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    .status.ok { border-color: rgba(16, 185, 129, 0.65); background: rgba(6, 30, 22, 0.92); color: #a7f3d0; }
+    .status.warn { border-color: rgba(245, 158, 11, 0.65); background: rgba(36, 24, 6, 0.92); color: #fde68a; }
+    .status.err { border-color: rgba(239, 68, 68, 0.65); background: rgba(36, 10, 10, 0.92); color: #fecaca; }
+
+    /* Right Column */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+      height: 100%;
+    }
+    .stack > .card:last-child {
+      flex: 1;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .toolbar input[type="search"] {
+      width: 180px;
+      margin: 0;
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .toolbar input[type="date"] {
+      width: auto;
+      margin: 0;
+      padding: 6px 9px;
+      font-size: 12.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      color: var(--subtle);
+      font-weight: 500;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--ok-bg);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .people-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 12px;
+    }
+    .person-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .person-card img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+    .person-card .name { font-weight: 600; font-size: 13px; }
+    .person-card .meta { font-size: 11.5px; color: var(--subtle); }
+    .feature-tag {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      align-self: flex-start;
+    }
+    .date-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .date-chip {
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .date-chip:hover { border-color: var(--border-hover); color: var(--text); }
+    .date-chip.active {
+      background: var(--surface-2);
+      border-color: var(--border-hover);
+      color: var(--text);
+    }
+    .badge.absent {
+      background: var(--err-bg);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+    .seg-filter {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .seg-filter button {
+      border: none;
+      border-radius: 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      background: transparent;
+      color: var(--muted);
+    }
+    .seg-filter button.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .admin-btn {
+      font-size: 12px;
+      padding: 6px 11px;
+    }
+    .admin-btn.unlocked {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      background: var(--ok-bg);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--border-hover);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 15px; }
+    .modal p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+    .hidden { display: none !important; }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2m8-16h2a2 2 0 0 1 2 2v2m-4 12h2a2 2 0 0 0 2-2v-2"/>
+          <circle cx="12" cy="10" r="3"/>
+          <path d="M8.5 16.5a4.5 4.5 0 0 1 7 0"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Local Lens</h1>
+        <div class="brand-sub">
+          <span class="status-dot"></span>
+          <span>SQLite DB · Liveness &amp; facial feature mapping</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <button id="btnAdminFaceLogin" class="admin-btn hidden" type="button">Admin Face Unlock</button>
+      <button id="btnSetAdminFace" class="admin-btn hidden" type="button">Set Admin Face</button>
+      <button id="btnAdminAuth" class="admin-btn" type="button">Admin Locked</button>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Enrolled</div><div class="val" id="kpiEnrolled">0</div></div>
+        <div class="kpi"><div class="label">Present</div><div class="val" id="kpiPresent">0</div></div>
+        <div class="kpi"><div class="label">Rate</div><div class="val" id="kpiRate">0%</div></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="adminModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="adminModalTitle">Admin Unlock</h3>
+      <p id="adminModalDesc">Enter the Admin password to enroll faces, add haircut/shave templates, or export logs.</p>
+      <label class="field">
+        Admin Password
+        <input id="adminPasswordInput" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+      </label>
+      <div id="adminModalErr" class="status err" style="margin-bottom: 10px;"></div>
+      <div class="row" style="margin-bottom: 0; justify-content: flex-end;">
+        <button id="btnModalFaceUnlock" class="hidden" type="button">Scan Admin Face</button>
+        <button id="btnAdminCancel" type="button">Cancel</button>
+        <button id="btnAdminSubmit" class="primary" type="button">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" id="tabScan" type="button">Mark Attendance</button>
+        <button class="tab" id="tabEnroll" type="button">Enroll Face</button>
+      </div>
+
+      <div id="cameraBox" class="camera-box">
+        <video id="video" autoplay playsinline muted class="hidden"></video>
+        <img id="uploadPreview" class="preview-img hidden" alt="Uploaded preview" />
+        <div id="faceReticle" class="face-reticle hidden" aria-hidden="true">
+          <span class="tl"></span><span class="tr"></span>
+          <span class="bl"></span><span class="br"></span>
+        </div>
+        <div id="camHud" class="cam-hud hidden">
+          <span class="hud-pill"><span class="dot"></span> LIVE</span>
+          <span id="motionPill" class="hud-pill motion hidden"><span class="dot"></span> Watching motion</span>
+        </div>
+        <div id="statusBox" class="status" role="status" aria-live="polite"></div>
+        <div id="camPlaceholder" class="camera-placeholder">
+          Starting camera... or click <strong>Start Camera</strong> below.
+        </div>
+        <div id="livenessBanner" class="liveness-banner hidden">
+          <div id="livenessText">Blink once &amp; slightly move your head</div>
+          <div class="liveness-progress"><div id="livenessProgressBar" class="liveness-progress-bar"></div></div>
+        </div>
+      </div>
+      <canvas id="canvas" class="hidden"></canvas>
+      <canvas id="motionCanvas" width="64" height="48" class="hidden"></canvas>
+
+      <div class="row">
+        <button id="btnCamToggle" type="button">Start Camera</button>
+        <label id="uploadLabel" class="btn hidden" for="photoInput">
+          Upload Photo
+          <input id="photoInput" type="file" accept="image/*" class="hidden" />
+        </label>
+        <button id="btnClearUpload" type="button" class="hidden">Clear Photo</button>
+      </div>
+
+      <div id="scanPane">
+        <div class="note">
+          Live camera required. Blink naturally &amp; slightly move your head — static photos cannot mark attendance.
+        </div>
+        <div class="row" style="align-items: center;">
+          <button id="btnScan" class="primary" type="button" style="flex: 1;">Scan Now</button>
+          <label class="toggle">
+            <input id="autoDetect" type="checkbox" checked />
+            Auto-detect motion
+          </label>
+        </div>
+      </div>
+
+      <div id="enrollPane" class="hidden">
+        <div id="enrollLockNote" class="note">
+          Admin access required to enroll faces or modify the database.
+        </div>
+        <div id="enrollFormWrap">
+          <label class="field">
+            Full Name *
+            <input id="enrollName" type="text" placeholder="e.g. Divyan Choudhary" />
+          </label>
+          <label class="field">
+            ID / Department (optional)
+            <input id="enrollId" type="text" placeholder="e.g. 23BCON1995 / CSE" />
+          </label>
+          <button id="btnEnroll" class="primary" type="button" style="width: 100%;">Save Face &amp; Map Features</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="section-head">
+          <h2>Daily Attendance Register</h2>
+          <div class="toolbar">
+            <div class="seg-filter" role="group" aria-label="Status filter">
+              <button type="button" class="active" data-status="all">All</button>
+              <button type="button" data-status="present">Present</button>
+              <button type="button" data-status="absent">Absent</button>
+            </div>
+            <input id="searchLog" type="search" placeholder="Filter name or ID..." />
+            <input id="dateFilter" type="date" />
+            <a id="btnExportDailyXlsx" class="btn hidden" href="/api/attendance/export/excel?mode=daily">Daily Excel</a>
+            <a id="btnExportMonthlyXlsx" class="btn hidden" href="/api/attendance/export/excel?mode=monthly">Monthly Excel</a>
+            <a id="btnExport" class="btn hidden" href="/api/attendance/export">CSV</a>
+          </div>
+        </div>
+        <div id="dateChips" class="date-chips"></div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>ID / Dept</th>
+                <th>Time</th>
+                <th>Match</th>
+                <th>Liveness</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceBody">
+              <tr><td colspan="6" style="color: var(--subtle);">No attendance marked for this date.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Enrolled Database</h2>
+          <span id="peopleCountLabel" style="font-size: 12px; color: var(--subtle);">0 people</span>
+        </div>
+        <div id="peopleGrid" class="people-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const motionCanvas = document.getElementById('motionCanvas');
+    const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+    const cameraBox = document.getElementById('cameraBox');
+    const faceReticle = document.getElementById('faceReticle');
+    const camHud = document.getElementById('camHud');
+    const motionPill = document.getElementById('motionPill');
+    const uploadPreview = document.getElementById('uploadPreview');
+    const camPlaceholder = document.getElementById('camPlaceholder');
+    const photoInput = document.getElementById('photoInput');
+    const btnCamToggle = document.getElementById('btnCamToggle');
+    const btnClearUpload = document.getElementById('btnClearUpload');
+    const btnScan = document.getElementById('btnScan');
+    const btnEnroll = document.getElementById('btnEnroll');
+    const autoDetect = document.getElementById('autoDetect');
+    const statusBox = document.getElementById('statusBox');
+    const livenessBanner = document.getElementById('livenessBanner');
+    const livenessText = document.getElementById('livenessText');
+    const livenessProgressBar = document.getElementById('livenessProgressBar');
+    const uploadLabel = document.getElementById('uploadLabel');
+    const dateFilter = document.getElementById('dateFilter');
+    const searchLog = document.getElementById('searchLog');
+    const btnExport = document.getElementById('btnExport');
+    const btnExportDailyXlsx = document.getElementById('btnExportDailyXlsx');
+    const btnExportMonthlyXlsx = document.getElementById('btnExportMonthlyXlsx');
+    const btnAdminAuth = document.getElementById('btnAdminAuth');
+    const btnAdminFaceLogin = document.getElementById('btnAdminFaceLogin');
+    const btnSetAdminFace = document.getElementById('btnSetAdminFace');
+    const btnModalFaceUnlock = document.getElementById('btnModalFaceUnlock');
+    const adminModal = document.getElementById('adminModal');
+    const adminPasswordInput = document.getElementById('adminPasswordInput');
+    const adminModalErr = document.getElementById('adminModalErr');
+
+    let stream = null;
+    let uploadedFile = null;
+    let scanInFlight = false;
+    let activeTab = 'scan';
+    let enrolledCount = 0;
+    let adminConfigured = false;
+    let adminAuthenticated = false;
+    let adminFaceConfigured = false;
+    let cachedRecords = [];
+    let cachedAbsent = [];
+    let statusFilter = 'all';
+    let prevMotionFrame = null;
+    let motionLoopTimer = null;
+    let lastAutoScanAt = 0;
+
+    const CENTER_DIFF_THRESHOLD = 1.9;
+    const CHANGED_RATIO_THRESHOLD = 0.045;
+    const AUTO_SCAN_COOLDOWN_MS = 3500;
+    const nativeFaceDetector = ('FaceDetector' in window) ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    dateFilter.value = todayStr;
+    function syncExportLinks(d) {
+      btnExport.href = `/api/attendance/export?date=${encodeURIComponent(d)}`;
+      btnExportDailyXlsx.href = `/api/attendance/export/excel?mode=daily&date=${encodeURIComponent(d)}`;
+      btnExportMonthlyXlsx.href = `/api/attendance/export/excel?mode=monthly&month=${encodeURIComponent(d.slice(0, 7))}`;
+    }
+    syncExportLinks(todayStr);
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    let statusHideTimer = null;
+
+    function setStatus(msg, kind = 'ok') {
+      statusBox.textContent = msg;
+      statusBox.className = `status show ${kind}`;
+      clearTimeout(statusHideTimer);
+      statusHideTimer = setTimeout(() => {
+        statusBox.classList.remove('show');
+      }, 4500);
+    }
+
+    function setTab(mode) {
+      activeTab = mode;
+      const isScan = mode === 'scan';
+      document.getElementById('tabScan').classList.toggle('active', isScan);
+      document.getElementById('tabEnroll').classList.toggle('active', !isScan);
+      document.getElementById('scanPane').classList.toggle('hidden', !isScan);
+      document.getElementById('enrollPane').classList.toggle('hidden', isScan);
+      uploadLabel.classList.toggle('hidden', isScan || !adminAuthenticated);
+      statusBox.className = 'status';
+      if (isScan && uploadedFile) btnClearUpload.click();
+      updateMotionWatcher();
+    }
+
+    document.getElementById('tabScan').onclick = () => setTab('scan');
+    document.getElementById('tabEnroll').onclick = () => setTab('enroll');
+
+    function updateMotionWatcher() {
+      const shouldWatch = Boolean(stream && activeTab === 'scan' && autoDetect.checked);
+      motionPill.classList.toggle('hidden', !shouldWatch);
+      if (shouldWatch && !motionLoopTimer) {
+        prevMotionFrame = null;
+        motionLoopTimer = setInterval(checkMotionTick, 150);
+      } else if (!shouldWatch && motionLoopTimer) {
+        clearInterval(motionLoopTimer);
+        motionLoopTimer = null;
+        prevMotionFrame = null;
+      }
+    }
+
+    async function checkMotionTick() {
+      const canAutoAdminUnlock = adminFaceConfigured && !adminAuthenticated;
+      if (scanInFlight || (enrolledCount === 0 && !canAutoAdminUnlock) || !stream || video.videoWidth === 0 || activeTab !== 'scan' || !autoDetect.checked) return;
+      if (Date.now() - lastAutoScanAt < AUTO_SCAN_COOLDOWN_MS) return;
+
+      const w = motionCanvas.width;
+      const h = motionCanvas.height;
+      motionCtx.drawImage(video, 0, 0, w, h);
+      const data = motionCtx.getImageData(0, 0, w, h).data;
+
+      if (!prevMotionFrame) {
+        prevMotionFrame = new Uint8ClampedArray(data);
+        return;
+      }
+
+      // Evaluate center 60% region of interest so background walls don't dilute face movement
+      let diffSum = 0;
+      let changedPixels = 0;
+      let sampleCount = 0;
+      const xStart = Math.floor(w * 0.2);
+      const xEnd = Math.ceil(w * 0.8);
+      const yStart = Math.floor(h * 0.15);
+      const yEnd = Math.ceil(h * 0.85);
+
+      for (let y = yStart; y < yEnd; y++) {
+        for (let x = xStart; x < xEnd; x++) {
+          const i = (y * w + x) * 4;
+          const d = (
+            Math.abs(data[i] - prevMotionFrame[i]) +
+            Math.abs(data[i + 1] - prevMotionFrame[i + 1]) +
+            Math.abs(data[i + 2] - prevMotionFrame[i + 2])
+          ) / 3;
+          diffSum += d;
+          if (d > 12) changedPixels++;
+          sampleCount++;
+        }
+      }
+
+      prevMotionFrame.set(data);
+      const centerMeanDiff = diffSum / Math.max(1, sampleCount);
+      const changedRatio = changedPixels / Math.max(1, sampleCount);
+
+      let trigger = centerMeanDiff >= CENTER_DIFF_THRESHOLD || changedRatio >= CHANGED_RATIO_THRESHOLD;
+      if (!trigger && nativeFaceDetector) {
+        try {
+          const faces = await nativeFaceDetector.detect(video);
+          if (faces && faces.length > 0 && centerMeanDiff >= 0.8) trigger = true;
+        } catch (_) {}
+      }
+
+      if (trigger) {
+        lastAutoScanAt = Date.now();
+        scanAttendance();
+      }
+    }
+
+    async function startCamera() {
+      if (stream) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+        video.srcObject = stream;
+        uploadedFile = null;
+        uploadPreview.classList.add('hidden');
+        btnClearUpload.classList.add('hidden');
+        video.classList.remove('hidden');
+        faceReticle.classList.remove('hidden');
+        camHud.classList.remove('hidden');
+        camPlaceholder.classList.add('hidden');
+        btnCamToggle.textContent = 'Stop Camera';
+        updateMotionWatcher();
+      } catch (err) {
+        camPlaceholder.textContent = 'Camera is off. Click Start Camera to enable live scanning.';
+        setStatus(`Camera unavailable: ${err.message}.`, 'warn');
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      video.classList.add('hidden');
+      faceReticle.classList.add('hidden');
+      camHud.classList.add('hidden');
+      cameraBox.classList.remove('scanning');
+      if (!uploadedFile) {
+        camPlaceholder.textContent = 'Camera is off. Click Start Camera to enable live scanning.';
+        camPlaceholder.classList.remove('hidden');
+      }
+      btnCamToggle.textContent = 'Start Camera';
+      updateMotionWatcher();
+    }
+
+    btnCamToggle.onclick = () => (stream ? stopCamera() : startCamera());
+    autoDetect.onchange = () => updateMotionWatcher();
+
+    photoInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stopCamera();
+      uploadedFile = file;
+      uploadPreview.src = URL.createObjectURL(file);
+      uploadPreview.classList.remove('hidden');
+      camPlaceholder.classList.add('hidden');
+      btnClearUpload.classList.remove('hidden');
+    };
+
+    btnClearUpload.onclick = () => {
+      uploadedFile = null;
+      photoInput.value = '';
+      uploadPreview.classList.add('hidden');
+      btnClearUpload.classList.add('hidden');
+      camPlaceholder.classList.remove('hidden');
+    };
+
+    function buildImageFormData() {
+      const fd = new FormData();
+      if (uploadedFile) {
+        fd.append('file', uploadedFile);
+        return fd;
+      }
+      if (stream && video.videoWidth > 0) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        fd.append('image_base64', canvas.toDataURL('image/jpeg', 0.92));
+        return fd;
+      }
+      return null;
+    }
+
+    async function enrollFace() {
+      const name = document.getElementById('enrollName').value.trim();
+      const identifier = document.getElementById('enrollId').value.trim();
+      if (!name) return setStatus('Please enter a name before enrolling.', 'err');
+
+      const fd = buildImageFormData();
+      if (!fd) return setStatus('Start the camera or upload a photo first.', 'err');
+      fd.append('name', name);
+      fd.append('identifier', identifier);
+
+      btnEnroll.disabled = true;
+      try {
+        const res = await fetch('/api/enroll', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Enrollment failed.');
+        setStatus(`Enrolled ${data.person.name} and mapped facial features in DB.`, 'ok');
+        document.getElementById('enrollName').value = '';
+        document.getElementById('enrollId').value = '';
+        await refreshAll();
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        btnEnroll.disabled = false;
+      }
+    }
+
+    function captureVideoFrame() {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.88);
+    }
+
+    async function captureLivenessFrames(count = 9, intervalMs = 200, promptText = 'Blink once & slightly move your head') {
+      const frames = [];
+      cameraBox.classList.add('scanning');
+      livenessBanner.classList.remove('hidden');
+      livenessProgressBar.style.width = '0%';
+      for (let i = 0; i < count; i++) {
+        livenessText.textContent = `${promptText} (${i + 1}/${count})`;
+        livenessProgressBar.style.width = `${Math.round(((i + 1) / count) * 100)}%`;
+        frames.push(captureVideoFrame());
+        if (i < count - 1) {
+          await new Promise((r) => setTimeout(r, intervalMs));
+        }
+      }
+      livenessBanner.classList.add('hidden');
+      cameraBox.classList.remove('scanning');
+      return frames;
+    }
+
+    async function scanAttendance() {
+      if (scanInFlight) return;
+      if (!stream || video.videoWidth === 0) {
+        return setStatus('Start the live camera first. Static photos cannot mark attendance.', 'err');
+      }
+
+      scanInFlight = true;
+      lastAutoScanAt = Date.now();
+      btnScan.disabled = true;
+      try {
+        const chRes = await fetch('/api/liveness/challenge');
+        const ch = await chRes.json();
+        const frames = await captureLivenessFrames(
+          Math.max(ch.min_frames || 5, 9),
+          200,
+          ch.prompt || 'Blink once & slightly move your head'
+        );
+
+        const fd = new FormData();
+        fd.append('frames_base64', JSON.stringify(frames));
+        if (ch.challenge_token) fd.append('challenge_token', ch.challenge_token);
+
+        const res = await fetch('/api/recognize', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Recognition failed.');
+
+        const justUnlockedAdmin = Boolean(data.admin_unlocked && !adminAuthenticated);
+        if (justUnlockedAdmin) {
+          await refreshAdminStatus();
+        }
+
+        if (!data.matched.length) {
+          setStatus(
+            justUnlockedAdmin ? 'Welcome, Admin! Unlocked.' : (data.message || 'Face not recognized.'),
+            justUnlockedAdmin ? 'ok' : 'warn'
+          );
+          return;
+        }
+        const allAlreadyMarked = data.matched.every((m) => m.already_marked);
+        const summary = data.matched
+          .map((m) => {
+            if (m.already_marked) {
+              return `Welcome back, ${m.name}! Attendance already marked today.`;
+            }
+            return `Welcome, ${m.name}! Attendance marked.`;
+          })
+          .join(' ');
+        const suffix = justUnlockedAdmin ? ' Admin unlocked.' : '';
+        setStatus(summary + suffix, allAlreadyMarked && !justUnlockedAdmin ? 'warn' : 'ok');
+        if (!allAlreadyMarked) await refreshAttendance();
+      } catch (err) {
+        livenessBanner.classList.add('hidden');
+        cameraBox.classList.remove('scanning');
+        setStatus(err.message, 'err');
+      } finally {
+        scanInFlight = false;
+        lastAutoScanAt = Date.now();
+        btnScan.disabled = false;
+      }
+    }
+
+    btnEnroll.onclick = enrollFace;
+    btnScan.onclick = scanAttendance;
+
+    dateFilter.onchange = () => {
+      syncExportLinks(dateFilter.value);
+      refreshAttendance();
+    };
+
+    searchLog.oninput = () => renderAttendanceRows();
+
+    document.querySelectorAll('.seg-filter button').forEach((btn) => {
+      btn.onclick = () => {
+        statusFilter = btn.dataset.status;
+        document.querySelectorAll('.seg-filter button').forEach((b) => b.classList.toggle('active', b === btn));
+        renderAttendanceRows();
+      };
+    });
+
+    async function refreshAdminStatus() {
+      const res = await fetch('/api/admin/status');
+      const data = await res.json();
+      adminConfigured = Boolean(data.configured);
+      adminAuthenticated = Boolean(data.authenticated);
+      adminFaceConfigured = Boolean(data.face_configured);
+
+      if (!adminConfigured) {
+        btnAdminAuth.textContent = 'Set Admin Password';
+        btnAdminAuth.classList.remove('unlocked');
+      } else if (adminAuthenticated) {
+        btnAdminAuth.textContent = 'Admin Unlocked · Lock';
+        btnAdminAuth.classList.add('unlocked');
+      } else {
+        btnAdminAuth.textContent = 'Admin Locked';
+        btnAdminAuth.classList.remove('unlocked');
+      }
+
+      btnAdminFaceLogin.classList.toggle('hidden', !adminConfigured || adminAuthenticated || !adminFaceConfigured);
+      btnSetAdminFace.classList.toggle('hidden', !adminAuthenticated);
+      btnSetAdminFace.textContent = adminFaceConfigured ? 'Update Admin Face' : 'Set Admin Face';
+      btnModalFaceUnlock.classList.toggle('hidden', !adminConfigured || adminAuthenticated || !adminFaceConfigured);
+
+      document.getElementById('enrollLockNote').classList.toggle('hidden', adminAuthenticated);
+      document.getElementById('enrollFormWrap').classList.toggle('hidden', !adminAuthenticated);
+      uploadLabel.classList.toggle('hidden', activeTab === 'scan' || !adminAuthenticated);
+      btnExport.classList.toggle('hidden', !adminAuthenticated);
+      btnExportDailyXlsx.classList.toggle('hidden', !adminAuthenticated);
+      btnExportMonthlyXlsx.classList.toggle('hidden', !adminAuthenticated);
+      await refreshPeople();
+      renderAttendanceRows();
+    }
+
+    async function registerAdminFace() {
+      const fd = buildImageFormData();
+      if (!fd) return setStatus('Start the live camera (or upload a photo on Enroll tab) first to set Admin face.', 'err');
+      btnSetAdminFace.disabled = true;
+      try {
+        const res = await fetch('/api/admin/face', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not register Admin face.');
+        setStatus('Admin face registered. You can now unlock Admin with a live face scan.', 'ok');
+        await refreshAdminStatus();
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        btnSetAdminFace.disabled = false;
+      }
+    }
+
+    async function unlockAdminByFace() {
+      if (scanInFlight) return;
+      if (!stream || video.videoWidth === 0) {
+        return setStatus('Start the live camera first for Admin Face Unlock.', 'err');
+      }
+      adminModal.classList.add('hidden');
+      scanInFlight = true;
+      btnAdminFaceLogin.disabled = true;
+      try {
+        const chRes = await fetch('/api/liveness/challenge');
+        const ch = await chRes.json();
+        const frames = await captureLivenessFrames(
+          Math.max(ch.min_frames || 5, 7),
+          260,
+          'Admin verification: Blink once & move slightly'
+        );
+        const fd = new FormData();
+        fd.append('frames_base64', JSON.stringify(frames));
+        if (ch.challenge_token) fd.append('challenge_token', ch.challenge_token);
+
+        const res = await fetch('/api/admin/face-login', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Admin face verification failed.');
+        setStatus(`Admin unlocked via face scan (${data.confidence}% match · ${data.liveness_score}% liveness).`, 'ok');
+        await refreshAdminStatus();
+      } catch (err) {
+        livenessBanner.classList.add('hidden');
+        cameraBox.classList.remove('scanning');
+        setStatus(err.message, 'err');
+      } finally {
+        scanInFlight = false;
+        btnAdminFaceLogin.disabled = false;
+      }
+    }
+
+    btnSetAdminFace.onclick = registerAdminFace;
+    btnAdminFaceLogin.onclick = unlockAdminByFace;
+    btnModalFaceUnlock.onclick = unlockAdminByFace;
+
+    btnAdminAuth.onclick = async () => {
+      if (adminAuthenticated) {
+        await fetch('/api/admin/logout', { method: 'POST' });
+        setStatus('Admin session locked.', 'ok');
+        await refreshAdminStatus();
+        return;
+      }
+      adminModalErr.className = 'status err';
+      adminModalErr.textContent = '';
+      adminPasswordInput.value = '';
+      document.getElementById('adminModalTitle').textContent = adminConfigured ? 'Admin Unlock' : 'Set Admin Password';
+      document.getElementById('adminModalDesc').textContent = adminConfigured
+        ? 'Enter your Admin password to manage enrolled faces and export logs.'
+        : 'Create a one-time Admin password (min 6 chars). Only the Admin will be able to enroll, edit, or delete.';
+      document.getElementById('btnAdminSubmit').textContent = adminConfigured ? 'Unlock' : 'Save & Unlock';
+      adminModal.classList.remove('hidden');
+      adminPasswordInput.focus();
+    };
+
+    document.getElementById('btnAdminCancel').onclick = () => adminModal.classList.add('hidden');
+    adminPasswordInput.onkeydown = (e) => {
+      if (e.key === 'Enter') document.getElementById('btnAdminSubmit').click();
+    };
+
+    document.getElementById('btnAdminSubmit').onclick = async () => {
+      const pw = adminPasswordInput.value.trim();
+      if (pw.length < 6) {
+        adminModalErr.textContent = 'Password must be at least 6 characters.';
+        adminModalErr.className = 'status show err';
+        return;
+      }
+      const fd = new FormData();
+      fd.append('password', pw);
+      const endpoint = adminConfigured ? '/api/admin/login' : '/api/admin/setup';
+      const res = await fetch(endpoint, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        adminModalErr.textContent = data.detail || 'Authentication failed.';
+        adminModalErr.className = 'status show err';
+        return;
+      }
+      adminModal.classList.add('hidden');
+      setStatus('Admin session unlocked.', 'ok');
+      await refreshAdminStatus();
+    };
+
+    async function addLookTemplate(id, name) {
+      const fd = buildImageFormData();
+      if (!fd) return setStatus('Start camera or upload a photo first to add a new look.', 'err');
+      fd.append('label', 'haircut_shave_update');
+      const res = await fetch(`/api/people/${id}/templates`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.detail || 'Could not add template.', 'err');
+      setStatus(`Added updated look template for ${name} (${data.template_count} total).`, 'ok');
+      await refreshPeople();
+    }
+
+    async function deletePerson(id, name) {
+      const res = await fetch(`/api/people/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.detail || 'Admin access required.', 'err');
+      setStatus(`Removed ${name} from database.`, 'ok');
+      await refreshAll();
+    }
+
+    async function refreshPeople() {
+      const res = await fetch('/api/people');
+      const data = await res.json();
+      const grid = document.getElementById('peopleGrid');
+      enrolledCount = data.people.length;
+      document.getElementById('peopleCountLabel').textContent = `${data.people.length} people`;
+      document.getElementById('kpiEnrolled').textContent = data.people.length;
+
+      if (!data.people.length) {
+        grid.innerHTML = '<div style="color: var(--subtle); font-size: 13px;">No faces enrolled yet. Unlock Admin and switch to Enroll Face.</div>';
+        return;
+      }
+      grid.innerHTML = data.people.map((p) => {
+        const hasFeatures = p.feature_map && Object.keys(p.feature_map).length > 0;
+        const safeNameAttr = escapeHtml(p.name).replace(/&#39;/g, "\\'");
+        const safeIdAttr = escapeHtml(p.id);
+        const adminActions = adminAuthenticated
+          ? `<div class="row" style="margin-bottom:0; gap:6px;">
+               <button type="button" style="flex:1; padding:5px 7px; font-size:11.5px;" onclick="addLookTemplate('${safeIdAttr}', '${safeNameAttr}')">+ Add Look</button>
+               <button class="danger" type="button" onclick="deletePerson('${safeIdAttr}', '${safeNameAttr}')">Remove</button>
+             </div>`
+          : '';
+        return `
+        <div class="person-card">
+          <img src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.name)}" />
+          <div class="name">${escapeHtml(p.name)}</div>
+          <div class="meta">${escapeHtml(p.identifier || 'No ID')}</div>
+          <span class="feature-tag">${hasFeatures ? 'Invariant 68-pt' : 'Encoding'} · ${p.template_count || 1} look${(p.template_count || 1) > 1 ? 's' : ''}</span>
+          ${adminActions}
+        </div>
+      `;
+      }).join('');
+    }
+
+    async function deleteAttendance(recordId) {
+      const res = await fetch(`/api/attendance/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.detail || 'Could not delete record.', 'err');
+      setStatus('Attendance record removed.', 'ok');
+      await refreshAttendance();
+    }
+
+    function renderAttendanceRows() {
+      const body = document.getElementById('attendanceBody');
+      const q = searchLog.value.trim().toLowerCase();
+      let combined = [];
+      if (statusFilter === 'all' || statusFilter === 'present') combined = combined.concat(cachedRecords);
+      if (statusFilter === 'all' || statusFilter === 'absent') combined = combined.concat(cachedAbsent);
+
+      const filtered = q
+        ? combined.filter((r) =>
+            r.person_name.toLowerCase().includes(q) || (r.identifier || '').toLowerCase().includes(q)
+          )
+        : combined;
+
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="6" style="color: var(--subtle);">${
+          combined.length ? 'No matching records.' : 'No attendance records for this date.'
+        }</td></tr>`;
+        return;
+      }
+      body.innerHTML = filtered.map((r) => {
+        const isAbsent = r.status === 'Absent';
+        const timeStr = r.timestamp ? (r.timestamp.split('T')[1] || r.timestamp) : '—';
+        const delBtn = (!isAbsent && adminAuthenticated && r.id)
+          ? ` <button class="danger" type="button" title="Delete record" style="padding:1px 6px; margin-left:6px;" onclick="deleteAttendance('${escapeHtml(r.id)}')">×</button>`
+          : '';
+        return `
+        <tr>
+          <td><strong>${escapeHtml(r.person_name)}</strong></td>
+          <td class="mono">${escapeHtml(r.identifier || '—')}</td>
+          <td class="mono">${escapeHtml(timeStr)}</td>
+          <td class="mono">${isAbsent ? '—' : r.confidence + '%'}</td>
+          <td class="mono">${!isAbsent && r.liveness_score ? r.liveness_score + '%' : '—'}</td>
+          <td><span class="badge ${isAbsent ? 'absent' : ''}">${escapeHtml(r.status)}</span>${delBtn}</td>
+        </tr>
+      `;
+      }).join('');
+    }
+
+    async function refreshSavedDates() {
+      const res = await fetch('/api/attendance/dates');
+      const data = await res.json();
+      const wrap = document.getElementById('dateChips');
+      const dates = data.dates || [];
+      if (!dates.length) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = dates.map((d) => `
+        <button type="button" class="date-chip ${d.date === dateFilter.value ? 'active' : ''}" onclick="selectDate('${d.date}')">
+          ${d.date} (${d.present_count})
+        </button>
+      `).join('');
+    }
+
+    function selectDate(d) {
+      dateFilter.value = d;
+      syncExportLinks(d);
+      refreshAttendance();
+    }
+
+    async function refreshAttendance() {
+      const res = await fetch(`/api/attendance?date=${encodeURIComponent(dateFilter.value)}`);
+      const data = await res.json();
+      cachedRecords = data.records || [];
+      cachedAbsent = data.absent || [];
+      document.getElementById('kpiEnrolled').textContent = data.total_enrolled;
+      document.getElementById('kpiPresent').textContent = data.present_count;
+      const rate = data.total_enrolled ? Math.round((data.present_count / data.total_enrolled) * 100) : 0;
+      document.getElementById('kpiRate').textContent = `${rate}%`;
+      renderAttendanceRows();
+      await refreshSavedDates();
+    }
+
+    async function refreshAll() {
+      await Promise.all([refreshPeople(), refreshAttendance()]);
+    }
+
+    refreshAdminStatus().then(() => refreshAttendance());
+    startCamera();
+  </script>
+</body>
+</html>

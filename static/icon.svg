@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="#141417" stroke="#2e2e34" stroke-width="12"/>
+  <!-- Corner scan brackets -->
+  <path d="M138 194 V158 C138 144 149 133 163 133 H199" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M313 133 H349 C363 133 374 144 374 158 V194" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M138 318 V354 C138 368 149 379 163 379 H199" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M313 379 H349 C363 379 374 368 374 354 V318" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Face / person silhouette -->
+  <circle cx="256" cy="222" r="44" fill="none" stroke="#fafafa" stroke-width="24"/>
+  <path d="M192 322 C208 292 304 292 320 322" fill="none" stroke="#fafafa" stroke-width="24" stroke-linecap="round"/>
+  <!-- Subtle emerald scan line -->
+  <line x1="154" y1="256" x2="358" y2="256" stroke="#10b981" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+</svg>
